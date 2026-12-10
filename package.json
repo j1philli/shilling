@@ -18,7 +18,7 @@
     "@js-joda/core": "^6.1.0",
     "sql.js": "^1.14.2",
     "tauri-plugin-mcp": "^0.1.0",
-    "ws": "^8.21.3"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "binaryen": "132.0.0"
