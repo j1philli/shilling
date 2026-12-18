@@ -14,13 +14,7 @@ if [ -x "$managed_tools/jdk-25.0.5.0.2/bin/java" ]; then
   export JAVA_HOME="$managed_tools/jdk-25.0.5.0.2"
   export PATH="$JAVA_HOME/bin:$PATH"
 fi
-case "$(uname -s)/$(uname -m)" in
-  Linux/x86_64) managed_node="$managed_tools/node-v22.23.4-linux-x64" ;;
-  *) managed_node='' ;;
-esac
-if [ -n "$managed_node" ] && [ -x "$managed_node/bin/node" ]; then
-  export PATH="$managed_node/bin:$PATH"
-fi
+source "$(dirname "${BASH_SOURCE[0]}")/use-node.sh"
 
 fail=0
 
@@ -46,17 +40,6 @@ check() {
 
 check_java() {
   if ! node "$(dirname "${BASH_SOURCE[0]}")/check-java-version.cjs"; then
-    fail=1
-  fi
-}
-
-check_node() {
-  if ! command -v node &>/dev/null; then
-    echo "FAIL: Patched Node.js (see mise.toml) — 'node' not found"
-    fail=1
-    return
-  fi
-  if ! node "$(dirname "${BASH_SOURCE[0]}")/check-node-version.cjs"; then
     fail=1
   fi
 }
@@ -110,7 +93,6 @@ echo "=== Shilling Linux Agent Health Check ==="
 echo ""
 
 check_java
-check_node
 check "npm"         npm
 check "Rust/cargo"  cargo   "" cargo --version
 check "ripgrep"     rg      "" rg --version

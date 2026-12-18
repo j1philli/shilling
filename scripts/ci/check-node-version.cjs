@@ -1,4 +1,4 @@
-const minimums = { 22: [23, 4], 24: [22, 1], 26: [12, 1] };
+const minimums = { 22: [24, 0], 24: [24, 0], 26: [15, 1] };
 
 function isSupportedVersion(version) {
   const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version);
@@ -10,7 +10,7 @@ function isSupportedVersion(version) {
 
 if (require.main === module) {
   if (!isSupportedVersion(process.version)) {
-    console.error(`FAIL: Node.js ${process.version}; install 22.23.4+, 24.22.1+, or 26.12.1+ on the corresponding release line (October 21, 2026 security fixes).`);
+    console.error(`FAIL: Node.js ${process.version}; install 22.24.0+, 24.24.0+, or 26.15.1+ on the corresponding release line (December 2026 security fixes).`);
     process.exitCode = 1;
   } else {
     console.log(`OK: Node.js ${process.version}`);

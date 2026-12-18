@@ -3,14 +3,22 @@ const test = require('node:test');
 const { isSupportedVersion } = require('../check-node-version.cjs');
 
 test('rejects versions before each security release, EOL lines, and prereleases', () => {
-  for (const version of ['18.20.8', '20.20.0', '22.22.2', '22.23.3', '24.22.0', '26.12.0', '23.11.0', '25.9.0', '27.0.0', '22.23.4-rc.1', 'garbage']) {
+  for (const version of ['18.20.8', '20.20.0', '22.22.2', '22.23.4', '22.23.99', '24.22.1', '24.23.99', '26.12.1', '26.15.0', '23.11.0', '25.9.0', '27.0.0', '22.24.0-rc.1', '24.24.0-rc.1', '26.15.1-rc.1', 'garbage']) {
     assert.equal(isSupportedVersion(version), false, version);
   }
 });
 
 test('accepts fixed releases and subsequent patches on supported lines', () => {
-  for (const version of ['v22.23.4', '22.23.5', '22.24.0', '24.22.1', '24.23.0', '26.12.1', '26.13.0']) {
+  for (const version of ['v22.24.0', '22.24.1', '22.25.0', '24.24.0', '24.24.1', '24.25.0', '26.15.1', '26.15.2', '26.16.0']) {
     assert.equal(isSupportedVersion(version), true, version);
+  }
+});
+
+test('root and smoke npm manifests and lockfiles enforce the same floors', () => {
+  const engines = '>=22.24.0 <23 || >=24.24.0 <25 || >=26.15.1 <27';
+  for (const dir of ['../../..', '../smoke']) {
+    assert.equal(require(`${dir}/package.json`).engines.node, engines);
+    assert.equal(require(`${dir}/package-lock.json`).packages[''].engines.node, engines);
   }
 });
 

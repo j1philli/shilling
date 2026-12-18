@@ -25,6 +25,7 @@ for target in ${SHILLING_RELEASE_TARGETS//,/ }; do
         cp deploy/self-host/server.Dockerfile "$context/Dockerfile"
     else
         cp -R web-app-dist/. "$context/"
+        source "$(dirname "${BASH_SOURCE[0]}")/use-node.sh"
         node scripts/ci/prepare-self-host-web.mjs "$context"
     fi
     docker buildx build --builder "$builder" --platform linux/amd64,linux/arm64 --push \

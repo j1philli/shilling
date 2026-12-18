@@ -1,4 +1,4 @@
-FROM node:22.23.4-bookworm-slim AS node
+FROM node:22.24.0-bookworm-slim AS node
 
 FROM rust:1.90-bookworm AS builder
 

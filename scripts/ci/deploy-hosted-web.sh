@@ -12,6 +12,7 @@ if grep -q 'SHILLING_SELF_HOSTED_ONLY' web-app-dist/index.html; then
     echo 'Refusing to deploy a self-hosted bundle to production Pages' >&2
     exit 1
 fi
+source "$(dirname "${BASH_SOURCE[0]}")/use-node.sh"
 npx --yes wrangler pages deploy web-app-dist/ \
     --project-name="$CLOUDFLARE_PAGES_PROJECT" --branch=main \
     --commit-hash="$SHILLING_RELEASE_COMMIT" --commit-dirty=false

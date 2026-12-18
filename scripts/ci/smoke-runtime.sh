@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+source "$(dirname "${BASH_SOURCE[0]}")/use-node.sh"
 test -s release-input/server/server-jvm-executable.jar
 test -s web-app-dist/web-app.wasm
 export SHILLING_SMOKE_TAG="ci-${TEAMCITY_BUILD_ID:-$$}"
