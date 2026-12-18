@@ -32,7 +32,7 @@ case "$SHILLING_ICON_VARIANT" in
 esac
 
 echo "Building web-app (wasmJs $SHILLING_WASM_VARIANT package)..."
-./kotlin task ":web-app:buildWasmJsAppWasmJs$SHILLING_WASM_VARIANT"
+node scripts/ci/kotlin-with-pnpm.cjs task ":web-app:buildWasmJsAppWasmJs$SHILLING_WASM_VARIANT"
 
 DIST=web-app-dist
 PKG_DIR="build/tasks/_web-app_buildWasmJsAppWasmJs$SHILLING_WASM_VARIANT"

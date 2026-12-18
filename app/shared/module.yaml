@@ -16,6 +16,7 @@ aliases:
 dependencies:
   - ../../core
   - $libs.coroutines.core
+  - $libs.serialization.json
   - $libs.datetime
   - $libs.sqldelight.runtime
   - $libs.sqldelight.coroutines
@@ -61,7 +62,9 @@ plugins:
 settings:
   kotlin:
     version: "2.4.21"
-    serialization: json
+    serialization:
+      enabled: true
+      version: "1.11.0"
     # Opt into Kotlin/Native klib incremental compilation (Kotlin 2.4.20 Beta).
     # Companion flag: gradle.properties kotlin.incremental.native=true
     compileIncrementally: true

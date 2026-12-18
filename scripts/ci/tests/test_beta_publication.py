@@ -66,6 +66,8 @@ class FingerprintTest(unittest.TestCase):
         self.git("config", "user.email", "ci@example.invalid")
         self.git("config", "commit.gpgsign", "false")
         self.git("config", "core.hooksPath", "/dev/null")
+        # Detached Git maintenance can race TemporaryDirectory removing .git/objects.
+        self.git("config", "maintenance.auto", "false")
         self.write("app/ios-app/src/App.swift", "app")
         self.write("app/android-app/src/App.kt", "app")
         self.commit()

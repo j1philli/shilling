@@ -7,7 +7,7 @@
     "test": "mise run test",
     "test:web": "node --test app/web-app/test/*.test.cjs",
     "preinstall": "node scripts/ci/check-node-version.cjs",
-    "test:security": "node --test scripts/ci/tests/node-version.test.cjs"
+    "test:security": "node --test scripts/ci/tests/*.test.cjs"
   },
   "keywords": [],
   "author": "",
@@ -21,7 +21,8 @@
     "ws": "^8.23.3"
   },
   "devDependencies": {
-    "binaryen": "132.0.0"
+    "binaryen": "132.0.0",
+    "pnpm": "11.28.8"
   },
   "engines": {
     "node": ">=22.24.0 <23 || >=24.24.0 <25 || >=26.15.1 <27"

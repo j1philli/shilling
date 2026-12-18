@@ -1,0 +1,4 @@
+#!/bin/sh
+# Kotlin extracts this launcher into its cache. Resolve both paths per build.
+set -eu
+exec "$SHILLING_NODE" "$SHILLING_PNPM" "$@"
