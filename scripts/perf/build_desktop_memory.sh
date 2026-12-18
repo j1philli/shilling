@@ -7,7 +7,7 @@ if [[ "$workload" = bootstrap || "$workload" = startup* ]] && [ "${SHILLING_MEMO
     echo 'staged startup requires SHILLING_MEMORY_ALLOCATION_PROFILE=false: that probe eagerly loads Skia' >&2
     exit 2
 fi
-./kotlin task :perf-web:buildWasmJsAppWasmJsRelease
+node scripts/ci/kotlin-with-pnpm.cjs task :perf-web:buildWasmJsAppWasmJsRelease
 fixture_dist=perf-web-dist
 fixture_package=build/tasks/_perf-web_buildWasmJsAppWasmJsRelease
 mkdir -p "$fixture_dist"

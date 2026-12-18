@@ -72,7 +72,7 @@ run = 'SHILLING_ICON_VARIANT="${SHILLING_ICON_VARIANT:-dev}" ./build-web.sh'
 [tasks.build-all]
 description = "Compile every module for every platform"
 depends = ["setup-webrtc", "ensure-plugin"]
-run = "./kotlin build"
+run = "node scripts/ci/kotlin-with-pnpm.cjs build"
 
 [tasks.clean]
 description = "Remove all build outputs and caches"

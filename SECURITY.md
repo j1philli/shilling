@@ -15,6 +15,21 @@ Development, Linux CI, and build containers pin Node 22.24.0. macOS CI uses
 the managed Node 24 if patched, otherwise the same pinned Node 22.
 The hosted web app serves static files and the signaling server runs on Java.
 
+### Kotlin web builds
+
+Kotlin Toolchain 0.15.0 downloads standalone pnpm 11.28.8 with Node 26.12.1
+embedded on Linux x64 and macOS arm64. For Wasm builds, use `mise run build-web`,
+`mise run build-all` or `bash build-web.sh`. For a custom Wasm task, replace
+`./kotlin` with `node scripts/ci/kotlin-with-pnpm.cjs` after `npm ci`.
+Invoking the vendor wrapper directly bypasses this protection.
+
+The helper uses Kotlin's [pnpm mirror setting](https://github.com/JetBrains/kotlin-toolchain/blob/v0.15.0/sources/amper-pnpm-provisioning/src/org/jetbrains/amper/pnpm/PnpmProvider.kt)
+to serve a small shell launcher on loopback for the lifetime of the build.
+It runs the npm-locked JavaScript package with the same Node executable that
+passed the version check. When updating Kotlin, check its pnpm version and
+update the exact dev dependency and lockfile together. A different requested
+version fails the build. Remove the helper once the upstream runtime is safe.
+
 ## Dependency review — October 21, 2026
 
 The patched artifacts pass the checks below. The patched production server
