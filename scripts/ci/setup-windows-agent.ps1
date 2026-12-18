@@ -50,7 +50,7 @@ if ($nodeCmd) {
     $needsNode = $LASTEXITCODE -ne 0
 }
 if ($needsNode) {
-    Write-Host "Installing/upgrading Node.js LTS with October 2026 security fixes..."
+    Write-Host "Installing/upgrading Node.js LTS with December 2026 security fixes..."
     winget install --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements --silent
     $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 }

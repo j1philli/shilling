@@ -6,6 +6,15 @@ Please report a suspected vulnerability through GitHub's **Report a vulnerabilit
 
 For bugs that are not security sensitive, use a regular GitHub issue.
 
+## Node.js security requirements — December 17, 2026
+
+Use Node 22.24.0+, 24.24.0+, or 26.15.1+ on the corresponding release line.
+These minimums include the [December security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+and the [Node 26 JSON.parse fix](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
+Development, Linux CI, and build containers pin Node 22.24.0. macOS CI uses
+the managed Node 24 if patched, otherwise the same pinned Node 22.
+The hosted web app serves static files and the signaling server runs on Java.
+
 ## Dependency review — October 21, 2026
 
 The patched artifacts pass the checks below. The patched production server

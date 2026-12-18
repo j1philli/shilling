@@ -18,12 +18,12 @@ persist_environment() {
     local android_platform_tools="$android_home/platform-tools"
     local profile_file="/etc/profile.d/shilling-ci-agent.sh"
     local env_file="/etc/environment"
-    local path_prefix="$JAVA_HOME/bin:$cargo_home/bin:$android_tools:$android_platform_tools"
+    local path_prefix="$node_bin:$JAVA_HOME/bin:$cargo_home/bin:$android_tools:$android_platform_tools"
     local agent_props
 
     cat > "$profile_file" <<EOF
 export JAVA_HOME="$JAVA_HOME"
-export PATH="$JAVA_HOME/bin:\$PATH"
+export PATH="$node_bin:$JAVA_HOME/bin:\$PATH"
 export RUSTUP_HOME="$rustup_home"
 export CARGO_HOME="$cargo_home"
 export ANDROID_HOME="$android_home"
@@ -120,6 +120,7 @@ mkdir -p "$AMPER_SHARED_CACHES_ROOT" "$AMPER_BOOTSTRAP_CACHE_DIR"
 # ---------- System packages ----------
 
 apt-get update -qq
+apt-get install -y -qq curl ca-certificates
 
 # JDK 21
 if ! java -version 2>&1 | grep -q '"2[1-9]\.' ; then
@@ -129,15 +130,10 @@ else
     echo "JDK 21+ already installed"
 fi
 
-# Node.js 22 LTS with the October 2026 security fixes.
-if ! command -v node &>/dev/null || ! node "$(dirname "${BASH_SOURCE[0]}")/check-node-version.cjs"; then
-    echo "Installing a patched Node.js 22 release..."
-    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-    apt-get install -y -qq nodejs
-fi
-node "$(dirname "${BASH_SOURCE[0]}")/check-node-version.cjs"
+SHILLING_NODE_HOME="$INSTALL_ROOT" source "$(dirname "${BASH_SOURCE[0]}")/use-node.sh"
 
-export JAVA_HOME="$(bash "$(dirname "${BASH_SOURCE[0]}")/setup-java.sh)"
+JAVA_HOME="$(bash "$(dirname "${BASH_SOURCE[0]}")/setup-java.sh")"
+export JAVA_HOME
 export PATH="$JAVA_HOME/bin:$PATH"
 node "$(dirname "${BASH_SOURCE[0]}")/check-java-version.cjs"
 
