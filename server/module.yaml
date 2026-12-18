@@ -14,6 +14,7 @@ dependencies:
   - com.fasterxml.jackson.core:jackson-databind:2.22.3
   - ../core
   - $libs.coroutines.core
+  - $libs.serialization.json
   - $libs.datetime
   - $libs.ktor.server.core
   - $libs.ktor.server.netty
@@ -28,4 +29,6 @@ dependencies:
 settings:
   kotlin:
     version: "2.4.21"
-    serialization: json
+    serialization:
+      enabled: true
+      version: "1.11.0"

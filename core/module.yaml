@@ -12,6 +12,7 @@ repositories:
 
 dependencies:
   - $libs.coroutines.core
+  - $libs.serialization.json
   - $libs.kotlin.test
 
 dependencies@android:
@@ -23,7 +24,9 @@ dependencies@jvm:
 settings:
   kotlin:
     version: "2.4.21"
-    serialization: json
+    serialization:
+      enabled: true
+      version: "1.11.0"
     compileIncrementally: true
   android:
     compileSdk: 36
