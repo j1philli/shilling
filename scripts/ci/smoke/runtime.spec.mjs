@@ -47,15 +47,21 @@ test('hosted web stays local and sends account links to the launch notice', asyn
   });
   await page.reload();
   await expect(page.getByRole('button', { name: /^This week / })).toBeVisible();
+  // Keep reset above the fold so Playwright doesn't scroll its accessibility node
+  // independently of the Compose canvas.
+  await page.setViewportSize({ width: 1280, height: 1100 });
   for (const path of ['/#/signup', '/login', '/auth/callback?code=test', '/#access_token=test', '/?error=access_denied']) {
     await page.goto('http://hosted-web' + path);
     await expect(page).toHaveURL('http://hosted-web/#/settings');
     await expect(notice).toBeVisible();
     await expect(credentials).toHaveCount(0);
   }
+  await expect(page.getByRole('button', { name: /^This week / })).toHaveCount(0);
   const savedSession = () => page.evaluate(() => localStorage.getItem('sb-auth-invalid-session'));
   expect(await savedSession()).toBe('fixture');
-  await page.getByRole('button', { name: 'Start over', exact: true }).click({ force: true });
+  const reset = page.getByRole('button', { name: 'Start over', exact: true });
+  await expect(reset).toBeInViewport({ ratio: 1 });
+  await reset.click({ force: true });
   await page.getByRole('button', { name: 'Delete and start over' }).click();
   await expect(page.getByText('Welcome to Shilling', { exact: true })).toBeVisible();
   expect(await savedSession()).toBeNull();
