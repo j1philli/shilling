@@ -1,12 +1,12 @@
 package finance.shilling.web
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
 import finance.shilling.shared.ui.AppPaths
 import kotlinx.browser.window
+import kotlinx.coroutines.flow.first
 import org.w3c.dom.events.Event
 
 /**
@@ -21,16 +21,19 @@ import org.w3c.dom.events.Event
 fun BrowserHistoryBinding(navController: NavHostController) {
     val sync = remember(navController) { BrowserHistorySync(navController) }
 
-    DisposableEffect(sync) {
+    LaunchedEffect(sync) {
+        // The adaptive scaffold can compose its NavHost a frame later. A direct account
+        // link opens Settings, which needs the graph's start destination to exist.
+        navController.currentBackStackEntryFlow.first()
+        sync.start()
         val listener: (Event) -> Unit = { sync.onPopState() }
         window.addEventListener("popstate", listener)
-        onDispose { window.removeEventListener("popstate", listener) }
-    }
-
-    LaunchedEffect(sync) {
-        sync.start()
-        navController.currentBackStackEntryFlow.collect { entry ->
-            AppPaths.pathOf(entry)?.let(sync::onAppNavigated)
+        try {
+            navController.currentBackStackEntryFlow.collect { entry ->
+                AppPaths.pathOf(entry)?.let(sync::onAppNavigated)
+            }
+        } finally {
+            window.removeEventListener("popstate", listener)
         }
     }
 }

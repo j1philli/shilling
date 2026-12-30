@@ -50,7 +50,7 @@ test('hosted web stays local and sends account links to the launch notice', asyn
   // Keep reset above the fold so Playwright doesn't scroll its accessibility node
   // independently of the Compose canvas.
   await page.setViewportSize({ width: 1280, height: 1100 });
-  for (const path of ['/#/signup', '/login', '/auth/callback?code=test', '/#access_token=test', '/?error=access_denied']) {
+  for (const path of ['/signup', '/#/login', '/login', '/auth/callback?code=test', '/#access_token=test', '/?error=access_denied']) {
     await page.goto('http://hosted-web' + path);
     await expect(page).toHaveURL('http://hosted-web/#/settings');
     await expect(notice).toBeVisible();
