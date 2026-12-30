@@ -34,7 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +55,9 @@ import finance.shilling.shared.presentation.OnboardingRoute
 import finance.shilling.shared.presentation.OnboardingViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
+/** Supplied by the web app while hosted accounts are unavailable. */
+val LocalAccountsNotice = staticCompositionLocalOf<String?> { null }
+
 @Composable
 fun FirstLaunchOnboardingView(
     authService: AuthService? = null,
@@ -62,9 +65,11 @@ fun FirstLaunchOnboardingView(
     viewModel: OnboardingViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val notice = LocalAccountsNotice.current
+    val route = if (notice != null && state.route == OnboardingRoute.LOGIN) OnboardingRoute.LANDING else state.route
 
     Surface(modifier = Modifier.fillMaxSize()) {
-        when (state.route) {
+        when (route) {
             OnboardingRoute.LANDING -> {
                 Box(
                     modifier = Modifier
@@ -85,14 +90,19 @@ fun FirstLaunchOnboardingView(
                         AppLogo()
                         Text(state.welcomeTitle, style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            state.welcomeMessage,
+                            notice ?: state.welcomeMessage,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.widthIn(max = 540.dp)
                         )
 
                         state.heldDataTitle?.let { title ->
-                            HeldLocalDataCard(
+                            if (notice != null) {
+                                Text(
+                                    "Your saved budget needs a sign-in. To keep it, wait until accounts are available. Starting over will erase it.",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            } else HeldLocalDataCard(
                                 title = title,
                                 message = state.heldDataMessage,
                                 action = state.heldDataAction,
@@ -109,11 +119,18 @@ fun FirstLaunchOnboardingView(
                             Text(state.analyticsNotice, style = MaterialTheme.typography.bodySmall)
                         }
 
-                        OnboardingActionCard(state.getStarted, onClick = viewModel::getStarted)
-                        OnboardingActionCard(state.signIn, onClick = { viewModel.open(OnboardingRoute.LOGIN) })
+                        val start = when {
+                            notice == null -> state.getStarted
+                            state.hasHeldLocalData -> OnboardingOption("Start over", "Replace the saved budget with a new one.")
+                            else -> OnboardingOption("Use Shilling locally", "Keep your budget in this browser on this device.")
+                        }
+                        OnboardingActionCard(start, onClick = viewModel::getStarted)
+                        if (notice == null) {
+                            OnboardingActionCard(state.signIn, onClick = { viewModel.open(OnboardingRoute.LOGIN) })
+                        }
                     }
 
-                    OutlinedButton(
+                    if (notice == null || !state.hasHeldLocalData) OutlinedButton(
                         onClick = { viewModel.open(OnboardingRoute.SELF_HOSTED) },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     ) {

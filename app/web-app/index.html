@@ -4,6 +4,25 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Shilling</title>
+    <meta name="shilling-web-accounts" content="false">
+    <script>
+        // Before relative assets load, strip callback credentials and send account links
+        // to the notice in Settings (or Welcome for someone who hasn't started yet).
+        if (!window.__TAURI__ && document.querySelector('meta[name=shilling-web-accounts]').content !== 'true') {
+            function redirectAccountLink() {
+                const authPath = /^\/?(?:log-?in|sign-?(?:in|up)|register|auth(?:-callback)?|oauth|callback|magic-?link|reset-password)(?:[/?#]|$)/i;
+                const callback = /[?#&](?:access_token|refresh_token|token_hash|code|error(?:_code|_description)?)=/i;
+                if (authPath.test(location.pathname) || authPath.test(location.hash.slice(1)) ||
+                    callback.test(location.search + location.hash)) {
+                    const started = localStorage.getItem('shilling_onboarding_completed') === 'true';
+                    history.replaceState(history.state, '', started ? '/#/settings' : '/');
+                }
+            }
+            redirectAccountLink();
+            window.addEventListener('popstate', redirectAccountLink);
+            window.addEventListener('hashchange', redirectAccountLink);
+        }
+    </script>
     <!-- Rewritten by build-web.sh from SHILLING_DEV_TOOLS. -->
     <meta name="shilling-dev-tools" content="false">
     <!-- Rewritten by build-web.sh from the Wasm build variant. -->

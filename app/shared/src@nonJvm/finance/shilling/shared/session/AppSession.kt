@@ -10,6 +10,7 @@ import finance.shilling.shared.data.IdGenerator
 import finance.shilling.shared.data.LocalDataWiper
 import finance.shilling.shared.data.ReceiptFileStore
 import finance.shilling.shared.data.SETTINGS_KEY_SERVER_URL
+import finance.shilling.shared.data.SETTINGS_KEY_SUPABASE_URL
 import finance.shilling.shared.data.SETTINGS_KEY_CLOUD_RELAY_ENABLED
 import finance.shilling.shared.data.SETTINGS_KEY_WELCOME_NOTICE
 import finance.shilling.shared.data.WELCOME_NOTICE_ACCOUNT_DELETED
@@ -20,7 +21,9 @@ import finance.shilling.shared.data.auth.AuthService
 import finance.shilling.shared.data.auth.DeviceIdentity
 import finance.shilling.shared.data.auth.FeatureGate
 import finance.shilling.shared.data.auth.HostedBootstrapLoop
+import finance.shilling.shared.data.auth.HostedBootstrapPhase
 import finance.shilling.shared.data.auth.HostedBootstrapState
+import finance.shilling.shared.data.auth.HostedBootstrapStatus
 import finance.shilling.shared.data.auth.HostedSessionRequirement
 import finance.shilling.shared.data.auth.NoOpAuthService
 import finance.shilling.shared.data.auth.StartupIdentity
@@ -55,6 +58,9 @@ import finance.shilling.shared.data.sync.SignalingClient
 import finance.shilling.shared.data.sync.SyncConfig
 import finance.shilling.shared.data.sync.WebRtcConnectionManager
 import finance.shilling.shared.data.sync.WebRtcPlatform
+import io.github.jan.supabase.annotations.SupabaseInternal
+import io.github.jan.supabase.auth.SettingsSessionManager
+import io.github.jan.supabase.auth.createDefaultSettingsKey
 import io.ktor.client.HttpClient
 import io.ktor.client.webrtc.WebRtc
 import kotlinx.coroutines.CoroutineDispatcher
@@ -80,6 +86,12 @@ private const val SELF_HOSTED_MODE_MISMATCH_MESSAGE =
 data class AppSessionConfig(
     /** Self-hosted distribution (web served by a homelab server): no managed sign-in. */
     val selfHostedOnly: Boolean = false,
+    /**
+     * False turns managed accounts off: no managed auth or hosted bootstrap runs, and anything but
+     * a self-hosted setup is [SessionPhase.Ready] on local data only (no signaling, `selfHosted`
+     * false). Saved account credentials and local data are left untouched.
+     */
+    val hostedAccountsEnabled: Boolean = true,
     val defaultSelfHostedServerUrl: String = DEFAULT_SELF_HOSTED_SERVER_URL,
     val logTag: String = "AppSession",
     /** Mobile callback URL for email verification. Web and desktop use the Supabase Site URL. */
@@ -146,6 +158,10 @@ class AppSession(
     private var featureGateKey: Pair<AuthService, Boolean>? = null
     private var syncRuntime: SyncRuntime? = null
 
+    // Local-only mode (managed accounts off): one instance each, so Ready stays equal across reconciles.
+    private val localAuthService by lazy { NoOpAuthService(deviceId) }
+    private val localFeatureGate by lazy { FeatureGate(localAuthService, selfHosted = false) }
+
     /** Read by the WebRTC client per connection, so ICE updates apply to new peers. */
     private var iceServers = listOf(WebRtc.IceServer("stun:stun.l.google.com:19302"))
     private var directIceServers = iceServers
@@ -199,6 +215,7 @@ class AppSession(
     /** Settings "Retry now". */
     fun retryBootstrap() {
         scope.launch {
+            if (isLocalOnly()) return@launch
             statusFlow.value = statusFlow.value.copy(isChecking = true)
             manualRetryStartedAt = TimeSource.Monotonic.markNow()
             startupRetryToken += 1
@@ -207,10 +224,16 @@ class AppSession(
     }
 
     /** Welcome: continue as a guest. */
-    override suspend fun getStarted(wipeHeldData: Boolean): Unit = onMain { completeHostedOnboarding(wipeHeldData) }
+    override suspend fun getStarted(wipeHeldData: Boolean): Unit = onMain {
+        if (!config.hostedAccountsEnabled && heldLocalData && !wipeHeldData) return@onMain
+        completeHostedOnboarding(wipeHeldData)
+    }
 
     /** Welcome: signed in (or signed up) with a managed account. */
-    override suspend fun completeSignIn(wipeHeldData: Boolean): Unit = onMain { completeHostedOnboarding(wipeHeldData) }
+    override suspend fun completeSignIn(wipeHeldData: Boolean): Unit = onMain {
+        check(config.hostedAccountsEnabled) { MANAGED_AUTH_UNAVAILABLE }
+        completeHostedOnboarding(wipeHeldData)
+    }
 
     override suspend fun submitCredentials(
         mode: HostedCredentialsMode,
@@ -257,6 +280,9 @@ class AppSession(
     }
 
     override suspend fun continueSelfHosted(selectedUrl: String): Result<Unit> = onMain {
+        if (!config.hostedAccountsEnabled && heldLocalData) {
+            return@onMain Result.failure(IllegalStateException("A signed-out budget is saved on this device."))
+        }
         validateSelfHostedServer(selectedUrl).onSuccess {
             if (heldLocalData) graphs.wipeAll()
             completeFirstLaunchOnboarding(settings, DeploymentSelection.SELF_HOSTED, selectedUrl)
@@ -290,6 +316,9 @@ class AppSession(
      * data, and returns to Welcome. Other devices keep their own local copies.
      */
     suspend fun deleteHostedAccount(acknowledgeActiveSubscription: Boolean): Result<AccountDeletionResult> = onMain {
+        if (!config.hostedAccountsEnabled) {
+            return@onMain Result.failure(AccountDeletionException("Accounts are unavailable"))
+        }
         val service = authRuntime?.authService ?: startupIdentity?.authService
             ?: return@onMain Result.failure(AccountDeletionException("Sign in to delete your account"))
         val result = runCatching {
@@ -315,6 +344,19 @@ class AppSession(
         services
             .distinct()
             .forEach { service -> runCatching { service.signOut() } }
+        wipeLocalBudget()
+    }
+
+    @OptIn(SupabaseInternal::class)
+    private suspend fun wipeLocalBudget() {
+        if (!config.hostedAccountsEnabled) {
+            // An explicit reset must also forget the SDK session without signing out over the network.
+            val key = SettingsSessionManager.SETTINGS_KEY
+            settings.getStringOrNull(SETTINGS_KEY_SUPABASE_URL)?.let { url ->
+                settings.remove("${createDefaultSettingsKey(url.substringAfter("//"))}-$key")
+            }
+            settings.remove(key) // Legacy, unscoped session.
+        }
         graphs.wipeAll()
     }
 
@@ -334,6 +376,7 @@ class AppSession(
 
     /** Sign out to Welcome, keeping local data for a matching re-login. */
     suspend fun restartHostedLogin() = onMain {
+        if (!config.hostedAccountsEnabled) return@onMain
         clearMainEffects(includeBootstrap = true)
         val services = listOfNotNull(startupIdentity?.authService, authRuntime?.authService, welcomeAuthService)
             .distinct()
@@ -415,7 +458,7 @@ class AppSession(
         }
 
         welcomeEffect.update(listOf(onboardingComplete, heldLocalData, serverUrl, authScope)) {
-            if (onboardingComplete || config.selfHostedOnly) return@update
+            if (onboardingComplete || config.selfHostedOnly || !config.hostedAccountsEnabled) return@update
             launch {
                 runCatching { ensureWelcomeAuthService() }
                     .onFailure { finance.shilling.shared.data.auth.AuthErrors.logFailure("welcome_bootstrap", it) }
@@ -432,6 +475,15 @@ class AppSession(
                 hasHeldLocalData = heldLocalData,
                 welcomeNotice = notice,
                 authService = welcomeAuthService
+            )
+            return
+        }
+
+        if (isLocalOnly()) {
+            clearMainEffects(includeBootstrap = true)
+            statusFlow.value = HostedBootstrapStatus(phase = HostedBootstrapPhase.LOCAL_ONLY, syncReady = false)
+            _phase.value = SessionPhase.Ready(
+                localAuthService, localFeatureGate, selfHosted = false, spaceId = graphs.current.id
             )
             return
         }
@@ -620,6 +672,7 @@ class AppSession(
     }
 
     private suspend fun ensureWelcomeAuthService(): AuthService {
+        if (!config.hostedAccountsEnabled) return localAuthService
         welcomeAuthService?.let { return it }
         val resolution = resolveStartupIdentity(
             httpClient = httpClient,
@@ -640,7 +693,7 @@ class AppSession(
     }
 
     private suspend fun completeHostedOnboarding(wipeHeldData: Boolean) {
-        if (wipeHeldData) graphs.wipeAll() else clearWelcomeHoldState(settings)
+        if (wipeHeldData) wipeLocalBudget() else clearWelcomeHoldState(settings)
         completeFirstLaunchOnboarding(settings, DeploymentSelection.HOSTED, serverUrl)
         onboardingComplete = true
         settingsRevision += 1
@@ -728,6 +781,10 @@ class AppSession(
             hadAccountSession = hadPersistedAccountSession(settings)
         }
     }
+
+    /** Managed accounts are off and this device isn't set up for a self-hosted server. */
+    private fun isLocalOnly(): Boolean =
+        onboardingComplete && !config.hostedAccountsEnabled && savedSelection != DeploymentSelection.SELF_HOSTED
 
     private fun initialExpectHosted(): Boolean =
         onboardingComplete && resolveDeploymentSelection(onboardingComplete, savedDeploymentSelection(settings)) ==
