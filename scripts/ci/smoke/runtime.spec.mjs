@@ -23,21 +23,42 @@ test('self-hosted image boots the app and completes onboarding', async ({ page }
   expect(errors).toEqual([]);
 });
 
-test('hosted web bundle renders welcome and sign-in form', async ({ page }) => {
+test('hosted web stays local and sends account links to the launch notice', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  // The shipped hosted bundle uses the public API URL. Keep this smoke run isolated.
-  await page.route('https://api.shilling.finance/**', async route => {
-    const url = new URL(route.request().url());
-    const response = await page.request.fetch(`http://hosted-server:8081${url.pathname}${url.search}`, {
-      method: route.request().method(), headers: route.request().headers(),
-    });
-    await route.fulfill({ response });
+  await page.route(/^https:\/\//, route => {
+    errors.push(new URL(route.request().url()).hostname);
+    return route.abort();
   });
-  await page.goto('http://hosted-web');
+  const notice = page.getByText(/work in progress.*hasn’t officially launched.*Accounts aren’t available yet/);
+  const credentials = page.getByText(/continue with email|sign in|sign up|create an account|password/i);
+  await page.goto('http://hosted-web/login');
+  await expect(page).toHaveURL('http://hosted-web/');
+  await expect(notice).toBeVisible();
+  await expect(credentials).toHaveCount(0);
+  await page.getByRole('button', { name: /^Use Shilling locally/ }).click({ force: true });
+  await expect(page.getByRole('button', { name: /^This week / })).toBeVisible();
+  // Simulate a returning browser. Launching locally must leave a saved session alone.
+  await page.evaluate(() => {
+    localStorage.setItem('shilling_supabase_url', 'https://auth.invalid');
+    localStorage.setItem('sb-auth-invalid-session', 'fixture');
+    localStorage.setItem('shilling_auth_user_id', 'fixture');
+    localStorage.setItem('shilling_auth_tier', 'FREE');
+  });
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^This week / })).toBeVisible();
+  for (const path of ['/#/signup', '/login', '/auth/callback?code=test', '/#access_token=test', '/?error=access_denied']) {
+    await page.goto('http://hosted-web' + path);
+    await expect(page).toHaveURL('http://hosted-web/#/settings');
+    await expect(notice).toBeVisible();
+    await expect(credentials).toHaveCount(0);
+  }
+  const savedSession = () => page.evaluate(() => localStorage.getItem('sb-auth-invalid-session'));
+  expect(await savedSession()).toBe('fixture');
+  await page.getByRole('button', { name: 'Start over', exact: true }).click({ force: true });
+  await page.getByRole('button', { name: 'Delete and start over' }).click();
   await expect(page.getByText('Welcome to Shilling', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: /^Continue with email/ }).click({ force: true });
-  await expect(page.getByText('Sign in or create an account to continue.', { exact: true })).toBeVisible();
+  expect(await savedSession()).toBeNull();
   expect(errors).toEqual([]);
 });
 

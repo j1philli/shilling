@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,6 +28,7 @@ import finance.shilling.shared.data.ReceiptFileStore
 import finance.shilling.shared.data.sync.createSyncHttpClient
 import finance.shilling.shared.db.ShillingDatabase
 import finance.shilling.shared.ui.AppBootstrapScaffoldConfig
+import finance.shilling.shared.ui.LocalAccountsNotice
 import finance.shilling.shared.ui.ShillingAppBootstrap
 import finance.shilling.shared.ui.ShillingTheme
 import io.ktor.client.webrtc.JsWebRtc
@@ -82,6 +84,8 @@ private fun installTauriDragHandler(stripHeight: Int): JsAny? = js("(function(){
 fun main() {
     Logger.setMinSeverity(if (document.querySelector("meta[name=shilling-development-build]")
             ?.getAttribute("content") == "true") Severity.Debug else Severity.Info)
+    val accountsEnabled = isTauriEnvironment() || isSelfHostedDistribution() ||
+        document.querySelector("meta[name=shilling-web-accounts]")?.getAttribute("content") == "true"
     val tauriMac = isTauriEnvironment() && isMacOs()
     val titleStripHeight = when {
         tauriMac -> MAC_TITLE_STRIP_HEIGHT
@@ -94,7 +98,7 @@ fun main() {
     MainScope().launch {
         val driver = WebWorkerDriver(createDatabaseWorker("sqldelight.worker.js"))
         finance.shilling.shared.data.ensureLocalSchemaReady(driver, logTag = "Web")
-        initKoin(webPlatformModule(ShillingDatabase(driver)), sessionModule).get<AppSession>().start()
+        initKoin(webPlatformModule(ShillingDatabase(driver), accountsEnabled), sessionModule).get<AppSession>().start()
         koinReady = true
     }
     ComposeViewport(document.body!!) {
@@ -111,24 +115,29 @@ fun main() {
 
         val tauriTopPadding = titleStripHeight.dp
 
-        ShillingAppBootstrap(
-            scaffoldConfig = AppBootstrapScaffoldConfig(
-                onboardingTopPadding = tauriTopPadding,
-                navRailTopPadding = tauriTopPadding,
-                navRailWidth = if (tauriMac) MAC_NAV_RAIL_WIDTH.dp else Dp.Unspecified,
-                navControllerHook = { navController -> BrowserHistoryBinding(navController) },
-                developerToolsEnabled = isDevToolsBuild()
+        val notice = if (accountsEnabled) null else
+            "Shilling is a work in progress and hasn’t officially launched. Accounts aren’t available yet."
+        CompositionLocalProvider(LocalAccountsNotice provides notice) {
+            ShillingAppBootstrap(
+                scaffoldConfig = AppBootstrapScaffoldConfig(
+                    onboardingTopPadding = tauriTopPadding,
+                    navRailTopPadding = tauriTopPadding,
+                    navRailWidth = if (tauriMac) MAC_NAV_RAIL_WIDTH.dp else Dp.Unspecified,
+                    navControllerHook = { navController -> BrowserHistoryBinding(navController) },
+                    developerToolsEnabled = isDevToolsBuild()
+                )
             )
-        )
+        }
     }
 }
 
-private fun webPlatformModule(db: ShillingDatabase) = module {
+private fun webPlatformModule(db: ShillingDatabase, accountsEnabled: Boolean) = module {
     single { db }
     single {
         val selfHostedOnly = isSelfHostedDistribution()
         AppSessionConfig(
             selfHostedOnly = selfHostedOnly,
+            hostedAccountsEnabled = accountsEnabled,
             defaultSelfHostedServerUrl = if (selfHostedOnly) browserOrigin() else DEFAULT_SELF_HOSTED_SERVER_URL,
             logTag = "Sync"
         )

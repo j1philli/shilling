@@ -65,22 +65,30 @@ fun SettingsView(
     val state by viewModel.state.collectAsState()
     val devicesState by devicesViewModel.state.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
     val snackbar = LocalSnackbarController.current
+    val notice = LocalAccountsNotice.current
+    val localOnly = notice != null && state.account != SettingsAccount.SelfHosted
     val showDeveloperTools = developerToolsEnabled || state.developerToolsUnlocked
 
     ScreenScaffold(title = "Settings") { padding ->
         ReadableColumn(padding = padding, maxWidth = 720.dp) {
+            if (notice != null) {
+                ShillingCard {
+                    Text(notice)
+                    if (localOnly) Text("Your budget is stored in this browser. It won’t sync to other devices.")
+                }
+            }
             ListSectionHeader("Appearance")
             AppearanceSection(state, viewModel)
 
             state.account?.let { account ->
-                ListSectionHeader("Account")
+                ListSectionHeader(if (localOnly) "Local data" else "Account")
                 AccountSection(account, viewModel, devicesState)
             }
-            state.sync?.let { sync ->
+            if (!localOnly) state.sync?.let { sync ->
                 ListSectionHeader("Sync")
                 SyncStatusSection(sync, onRetry = viewModel::retrySync)
             }
-            if (devicesState.visible) {
+            if (!localOnly && devicesState.visible) {
                 ListSectionHeader("Devices & relay")
                 DevicesSection(devicesState, devicesViewModel)
                 if (!devicesState.selfHosted) {
@@ -114,7 +122,7 @@ fun SettingsView(
             ) {
                 Text("Shilling", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Household budgeting that syncs directly between your devices.",
+                    if (localOnly) "Household budgeting on this device." else "Household budgeting that syncs directly between your devices.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -312,8 +320,11 @@ private fun AccountSection(account: SettingsAccount, viewModel: SettingsViewMode
     var password by remember { mutableStateOf("") }
     var accountMessage by remember { mutableStateOf<String?>(null) }
 
+    val localOnly = LocalAccountsNotice.current != null && account is SettingsAccount.Guest
     ShillingCard {
-        when (account) {
+        if (localOnly) {
+            Text("Start over to remove your budget from this browser and return to Welcome.")
+        } else when (account) {
             SettingsAccount.SelfHosted -> {
                 Text(SettingsAccount.SelfHosted.TITLE, style = MaterialTheme.typography.titleMedium)
                 Text(SettingsAccount.SelfHosted.BODY, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -384,7 +395,7 @@ private fun AccountSection(account: SettingsAccount, viewModel: SettingsViewMode
     if (confirming) {
         ConfirmDialog(
             title = account.confirm.title,
-            message = account.confirm.message,
+            message = if (localOnly) "This will delete all budget data in this browser. This can’t be undone." else account.confirm.message,
             confirmLabel = account.confirm.confirmLabel,
             destructive = account.confirm.destructive,
             onConfirm = { scope.launch { viewModel.confirmAccountAction() } },
@@ -474,7 +485,8 @@ private fun DeveloperToolsSection(developer: DeveloperInfo, viewModel: SettingsV
     var urlText by rememberSaveable { mutableStateOf(developer.serverUrl) }
     var householdText by rememberSaveable(developer.householdId) { mutableStateOf(developer.householdId) }
 
-    ShillingCard {
+    val localOnly = LocalAccountsNotice.current != null && !developer.selfHosted
+    if (!localOnly) ShillingCard {
         Text("Connection", style = MaterialTheme.typography.titleMedium)
         Text(
             developer.connectionSummary,
@@ -506,7 +518,7 @@ private fun DeveloperToolsSection(developer: DeveloperInfo, viewModel: SettingsV
         ) { Text("Save and reconnect") }
     }
 
-    if (developer.bootstrapLines.isNotEmpty()) {
+    if (!localOnly && developer.bootstrapLines.isNotEmpty()) {
         ShillingCard {
             Text("Bootstrap status", style = MaterialTheme.typography.titleMedium)
             developer.bootstrapLines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
